@@ -21,12 +21,12 @@ st.markdown("---")
 # ============================================================
 # CHARGEMENT DES DONNÉES ET DU MODÈLE
 # ============================================================
-@st.cache_data  # Cache pour ne pas recharger à chaque interaction
+@st.cache_data
 def load_data():
     df = pd.read_csv('data/processed/paysim_segmented.csv')
     return df
 
-@st.cache_resource  # Cache pour les objets ML
+@st.cache_resource
 def load_model():
     model = joblib.load('models/kmeans_k5.pkl')
     scaler = joblib.load('models/scaler.pkl')
@@ -49,14 +49,12 @@ COLORS = {
 # ============================================================
 st.sidebar.header("🔧 Filtres")
 
-# Filtre par segment
 segments = st.sidebar.multiselect(
     "Segments",
     options=df['segment_name'].unique(),
     default=df['segment_name'].unique()
 )
 
-# Filtre par montant
 min_amount, max_amount = st.sidebar.slider(
     "Plage de montant (log)",
     min_value=float(df['log_amount'].min()),
@@ -65,13 +63,11 @@ min_amount, max_amount = st.sidebar.slider(
     step=0.5
 )
 
-# Filtre jour/nuit
 time_filter = st.sidebar.radio(
     "Période",
     options=["Toutes", "Jour uniquement", "Nuit uniquement"]
 )
 
-# Appliquer les filtres
 df_filtered = df[
     (df['segment_name'].isin(segments)) &
     (df['log_amount'] >= min_amount) &
@@ -119,7 +115,7 @@ with col_left:
         hole=0.4
     )
     fig1.update_layout(height=400, margin=dict(t=20, b=20, l=20, r=20))
-    st.plotly_chart(fig1, use_container_width=True)
+    st.plotly_chart(fig1, width="stretch")
 
 with col_right:
     st.subheader("Montant moyen par segment")
@@ -139,7 +135,7 @@ with col_right:
         margin=dict(t=20, b=20, l=20, r=20),
         xaxis_tickangle=-30
     )
-    st.plotly_chart(fig2, use_container_width=True)
+    st.plotly_chart(fig2, width="stretch")
 
 # ============================================================
 # GRAPHIQUES — LIGNE 2
@@ -166,7 +162,7 @@ with col_left2:
         margin=dict(t=20, b=20, l=20, r=20),
         xaxis_tickangle=-30
     )
-    st.plotly_chart(fig3, use_container_width=True)
+    st.plotly_chart(fig3, width="stretch")
 
 with col_right2:
     st.subheader("Profil détaillé par segment")
@@ -199,7 +195,7 @@ with col_right2:
         ]
     })
     
-    st.dataframe(profile, use_container_width=True, hide_index=True)
+    st.dataframe(profile, width="stretch", hide_index=True)
 
 # ============================================================
 # SECTION PRÉDICTION
@@ -223,7 +219,6 @@ with st.form("prediction_form"):
     submitted = st.form_submit_button("🔍 Prédire le segment")
     
     if submitted:
-        # Construire les features
         log_amount = np.log1p(p_amount)
         balance_ratio = p_amount / p_balance if p_balance > 0 else 0
         balance_ratio = min(balance_ratio, 10)
@@ -232,7 +227,13 @@ with st.form("prediction_form"):
         is_night = 1 if p_hour >= 22 or p_hour <= 6 else 0
         dest_is_merchant = 1 if p_merchant == "Marchand (M)" else 0
         
-        features = np.array([[
+        feature_cols = [
+            'log_amount', 'balance_ratio_orig', 'account_emptied', 'has_balance_error',
+            'hour_of_day', 'is_night', 'dest_is_merchant',
+            'type_CASH_IN', 'type_CASH_OUT', 'type_DEBIT', 'type_PAYMENT', 'type_TRANSFER'
+        ]
+        
+        features = pd.DataFrame([[
             log_amount, balance_ratio, account_emptied, has_balance_error,
             p_hour, is_night, dest_is_merchant,
             1 if p_type == "CASH_IN" else 0,
@@ -240,7 +241,7 @@ with st.form("prediction_form"):
             1 if p_type == "DEBIT" else 0,
             1 if p_type == "PAYMENT" else 0,
             1 if p_type == "TRANSFER" else 0
-        ]])
+        ]], columns=feature_cols)
         
         features_scaled = scaler.transform(features)
         prediction = model.predict(features_scaled)[0]
