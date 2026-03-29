@@ -1,0 +1,19 @@
+# Environnement virtuel
+venv/
+
+# Données volumineuses
+data/raw/*.csv
+data/raw/*.xlsx
+*.zip
+
+# Fichiers Python
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
